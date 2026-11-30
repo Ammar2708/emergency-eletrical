@@ -2,6 +2,7 @@ import type { PropsWithChildren } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { CompanyLogo } from '@/components/CompanyLogo';
 import { colors } from '@/config/theme';
 
 type Props = PropsWithChildren<{ title: string; description: string; eyebrow?: string }>;
@@ -12,8 +13,8 @@ export function Screen({ title, description, eyebrow, children }: Props) {
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           <View style={styles.content}>
-            <View style={styles.brand} accessibilityElementsHidden>
-              <Text style={styles.brandText}>⚡︎</Text>
+            <View style={styles.brand}>
+              <CompanyLogo size={64} />
             </View>
             {eyebrow && <Text style={styles.eyebrow}>{eyebrow}</Text>}
             <Text role="heading" style={styles.title}>{title}</Text>
@@ -31,8 +32,7 @@ const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
   scroll: { flexGrow: 1, justifyContent: 'center', padding: 24 },
   content: { width: '100%', maxWidth: 440, alignSelf: 'center', gap: 12 },
-  brand: { width: 56, height: 56, borderRadius: 14, backgroundColor: colors.primary, borderBottomWidth: 4, borderBottomColor: colors.accent, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
-  brandText: { color: colors.accent, fontSize: 32, fontWeight: '700' },
+  brand: { marginBottom: 16 },
   eyebrow: { color: colors.primary, fontSize: 12, letterSpacing: 2, fontWeight: '700' },
   title: { color: colors.text, fontSize: 30, lineHeight: 38, fontWeight: '700' },
   description: { color: colors.muted, fontSize: 16, lineHeight: 24 },

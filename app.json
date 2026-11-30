@@ -32,8 +32,8 @@
         "android.permission.VIBRATE"
       ],
       "adaptiveIcon": {
-        "backgroundColor": "#12213A",
-        "foregroundImage": "./assets/logo.png",
+        "backgroundColor": "#FFFFFF",
+        "foregroundImage": "./assets/logo-adaptive.png",
         "monochromeImage": "./assets/logo-monochrome.png"
       },
       "predictiveBackGestureEnabled": false
@@ -45,7 +45,7 @@
       "backgroundColor": "#F4F6F8",
       "bundler": "metro",
       "output": "single",
-      "favicon": "./assets/logo.png"
+      "favicon": "./assets/logo-mark.png"
     },
     "plugins": [
       "expo-router",
@@ -78,7 +78,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#12213A",
+          "backgroundColor": "#FFFFFF",
           "image": "./assets/logo.png",
           "imageWidth": 200
         }
