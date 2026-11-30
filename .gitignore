@@ -22,6 +22,7 @@ expo-env.d.ts
 *.p8
 *.p12
 *.key
+*.ppk
 *.pfx
 *.keystore
 id_rsa
@@ -30,25 +31,41 @@ id_ed25519
 *service_account*.json
 *credentials*.json
 secrets*.json
-.vercel/
+.vercel
 *.mobileprovision
 
 # Metro
 .metro-health-check*
 
 # debug
+debug.log
 npm-debug.*
 yarn-debug.*
 yarn-error.*
+pnpm-debug.*
+.pnpm-debug.log
 
 # macOS
 .DS_Store
 *.pem
 
 # local env files
-.env
-.env.*
+.env*
 !.env.example
+.npmrc
+.netrc
+.tokens
+.tokens.*
+.expo-token*
+.vercel-token*
+token
+tokens
+*_token
+*-token
+*.token
+*.token.*
+*token*.txt
+*token*.json
 
 # typescript
 *.tsbuildinfo

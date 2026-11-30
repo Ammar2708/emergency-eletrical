@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { circleMarker, featureGroup, map, polyline, tileLayer, type LatLngTuple } from 'leaflet';
-import 'leaflet/dist/leaflet.css';
+import './leaflet-route.css';
 import type { ShiftRouteMapProps } from './ShiftRouteMap.types';
 
 export default function LeafletShiftRoute({ segments, lowAccuracy, start, end }: ShiftRouteMapProps) {
