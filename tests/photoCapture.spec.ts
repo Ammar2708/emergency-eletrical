@@ -86,9 +86,12 @@ test('web camera starts only on a tap, stamps server time and fresh GPS, retakes
     // The yellow brand letters are baked into the navy footer, not UI overlays.
     const footer = context.getImageData(0, 1000, 1600, 200).data;
     let gold = 0; for (let i = 0; i < footer.length; i += 4) if (footer[i] > 170 && footer[i + 1] > 100 && footer[i + 2] < 120) gold++;
-    return { width: image.width, height: image.height, gold };
+    const badge = context.getImageData(1480, 1060, 80, 95).data;
+    let red = 0; for (let i = 0; i < badge.length; i += 4) if (badge[i] > 160 && badge[i + 1] < 90 && badge[i + 2] < 90) red++;
+    return { width: image.width, height: image.height, gold, red };
   }, bytes.toString('base64'));
   expect(image).toMatchObject({ width: 1600, height: 1200 }); expect(image.gold).toBeGreaterThan(30);
+  expect(image.red).toBeGreaterThan(30);
 });
 
 for (const mode of ['denied', 'unavailable', 'unsupported']) {

@@ -110,6 +110,7 @@ test('PDF export opens a fresh private print document, preserves sorting and blo
   release();fixture.state.gate=null;
   await expect(popup.getByRole('heading',{name:COMPANY_NAME,exact:true})).toBeVisible();
   await expect.poll(()=>popup.evaluate(()=>(window as unknown as {printCalls:number}).printCalls)).toBe(1);
+  expect(await popup.locator('.brand img').evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBe(128);
   await expect(popup.getByText('050 123 4567',{exact:false})).toBeVisible();
   await expect(popup.getByText('Replace distribution board',{exact:true})).toBeVisible();
   await expect(popup.getByText('Before 2 · After 1', { exact: true })).toBeVisible();
@@ -128,6 +129,7 @@ test('PDF export opens a fresh private print document, preserves sorting and blo
   await summary.evaluate(()=>{window.print=()=>{};});
   releaseSummary();fixture.state.gate=null;
   await expect(summary.getByRole('heading',{name:'All employees',exact:true})).toBeVisible();
+  await expect.poll(() => summary.locator('.brand img').evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBe(128);
   await expect(summary.locator('tbody tr').first()).toContainText('Alex Electrician');
   await expect(summary.getByText('Cara Disabled (Disabled)',{exact:true})).toBeVisible();
   await summary.pdf({path:'test-results/all-employees-summary.pdf',format:'A4',printBackground:true});await summary.close();

@@ -1,5 +1,6 @@
 import { SafeError } from '@/lib/SafeError';
 import { COMPANY_NAME, COMPANY_TIME_ZONE } from '@/config/company';
+import { COMPANY_LOGO_DATA_URI } from '@/config/companyLogoData';
 import { colors } from '@/config/theme';
 import { reportClock, reportDate, reportDateTime, reportHours, sortSummaries } from '@/lib/reportDates';
 import { routeDistance } from '@/lib/locationTrail';
@@ -12,7 +13,10 @@ export function escapeHtml(value: string | number | null | undefined) {
 function documentHtml(title:string,report:OwnerReports,content:string) {
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(COMPANY_NAME)} — ${escapeHtml(title)}</title>
   <style>@page{size:A4;margin:16mm 12mm}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:${colors.primary};font-size:11px;line-height:1.5;margin:0}h1{font-size:23px;margin:0 0 7px}h2{font-size:17px;margin:24px 0 10px}.brand{border-bottom:4px solid ${colors.accent};padding-bottom:14px;margin-bottom:18px}p{margin:5px 0}.muted{color:${colors.muted}}table{border-collapse:collapse;width:100%;table-layout:fixed;margin:10px 0 18px}th,td{text-align:left;vertical-align:top;padding:8px 6px;border-bottom:1px solid ${colors.border};overflow-wrap:anywhere}th{background:${colors.primary};color:white}thead{display:table-header-group}tr{break-inside:avoid}a{color:${colors.primary};text-decoration:underline}.totals{background:${colors.accentSurface};padding:12px;margin:12px 0}.note{padding:10px;border-left:3px solid ${colors.accent};background:${colors.background}}.late{color:${colors.error};font-weight:bold}.print-controls{margin:16px 0;padding:12px;background:${colors.accentSurface}}.print-controls button{font-size:16px;padding:12px 20px;cursor:pointer}@media print{.print-controls{display:none}body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body>
-  <div class="brand"><h1>${escapeHtml(COMPANY_NAME)}</h1><p>${escapeHtml(title)}</p></div>
+  <div class="brand" style="display:flex;align-items:center;gap:12px">
+    <img src="${COMPANY_LOGO_DATA_URI}" width="54" height="54" alt="">
+    <div><h1>${escapeHtml(COMPANY_NAME)}</h1><p>${escapeHtml(title)}</p></div>
+  </div>
   <p><strong>Period:</strong> ${escapeHtml(reportDate(report.start_date))} – ${escapeHtml(reportDate(report.end_date))} (inclusive)</p>
   <p><strong>Generated:</strong> ${escapeHtml(reportDateTime(report.server_time))} · ${escapeHtml(COMPANY_TIME_ZONE)}</p>
   <p class="muted">Expected start ${escapeHtml(report.settings.expected_start_time.slice(0,5))}; grace ${report.settings.grace_minutes} minutes. Current settings apply to all dates.</p>

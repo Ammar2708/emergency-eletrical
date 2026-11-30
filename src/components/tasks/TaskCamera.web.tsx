@@ -7,6 +7,7 @@ import { colors } from '@/config/theme';
 import { usePhotoQueue } from '@/lib/PhotoQueueProvider';
 import { photoCaptureMetadata, type PreparedPhoto } from '@/lib/photoCapture';
 import { photoDimensions, photoStampLines } from '@/lib/photoStamp';
+import { COMPANY_LOGO_DATA_URI } from '@/config/companyLogoData';
 import { logPhotoFailure } from '@/lib/photoDiagnostics';
 import { logPhotoStatus, PhotoError, photoDeadline, type PhotoStep } from '@/lib/photoStatus';
 import type { TaskCameraProps } from './TaskCamera.types';
@@ -88,7 +89,7 @@ async function showVideo(video: HTMLVideoElement, media: MediaStream, signal: Ab
   });
 }
 
-function paintStamp(canvas: HTMLCanvasElement, lines: string[]) {
+async function paintStamp(canvas: HTMLCanvasElement, lines: string[]) {
   const context = canvas.getContext('2d');
   if (!context) throw new PhotoError('Processing', 'CANVAS_UNAVAILABLE', 'The photo stamp could not be drawn. Retake the photo.');
   const fontSize = Math.max(12, Math.round(canvas.width * 0.018));
@@ -96,15 +97,21 @@ function paintStamp(canvas: HTMLCanvasElement, lines: string[]) {
   const lineHeight = Math.round(fontSize * 1.3);
   const footerHeight = lineHeight * lines.length + padding * 2;
   const top = Math.max(0, canvas.height - footerHeight);
+  const logo = new window.Image();
+  logo.src = COMPANY_LOGO_DATA_URI;
+  const logoLoaded = await logo.decode().then(() => true, () => false);
+  const logoSize = logoLoaded ? lineHeight * 3 : 0;
+  const textWidth = canvas.width - padding * (logoLoaded ? 3 : 2) - logoSize;
   context.fillStyle = 'rgba(18, 33, 58, 0.90)'; context.fillRect(0, top, canvas.width, footerHeight);
+  if (logoLoaded) context.drawImage(logo, canvas.width - padding - logoSize, top + (footerHeight - logoSize) / 2, logoSize, logoSize);
   context.textBaseline = 'top';
   lines.forEach((line, index) => {
     let size = fontSize;
     const font = () => `${index === 0 ? 'bold ' : ''}${size}px sans-serif`;
     context.font = font();
-    while (context.measureText(line).width > canvas.width - padding * 2 && size > 8) { size--; context.font = font(); }
+    while (context.measureText(line).width > textWidth && size > 8) { size--; context.font = font(); }
     context.fillStyle = index === 0 ? '#F5B82E' : '#FFFFFF';
-    context.fillText(line, padding, top + padding + index * lineHeight, canvas.width - padding * 2);
+    context.fillText(line, padding, top + padding + index * lineHeight, textWidth);
   });
 }
 
@@ -252,8 +259,8 @@ export function TaskCamera({ taskId, employeeId, type, settings, onUse, onClose,
       step = 'Photo captured';
       report(step, 'Stamping and compressing the photo.', 'working');
       step = 'Processing';
-      paintStamp(canvas, photoStampLines(details));
       const [blob, bytes] = await photoDeadline(async () => {
+        await paintStamp(canvas, photoStampLines(details));
         const blob = await jpeg(canvas, settings.max_bytes);
         return [blob, await blob.arrayBuffer()] as const;
       }, 10_000, new PhotoError(step, 'JPEG_TIMEOUT', 'Photo compression took too long. Retake the photo.'), action.signal);
