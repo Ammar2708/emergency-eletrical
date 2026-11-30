@@ -44,8 +44,7 @@
       "themeColor": "#12213A",
       "backgroundColor": "#F4F6F8",
       "bundler": "metro",
-      "output": "single",
-      "favicon": "./assets/logo-mark.png"
+      "output": "single"
     },
     "plugins": [
       "expo-router",
