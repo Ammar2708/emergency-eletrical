@@ -1,0 +1,10 @@
+{
+  "nodeModulesDir": "none",
+  "compilerOptions": { "strict": true },
+  "fmt": { "singleQuote": true, "lineWidth": 110 },
+  "tasks": {
+    "check": "deno check create-employee/index.ts remove-employee/index.ts reset-employee-password/index.ts signout-device/index.ts get-travel-time/index.ts address-autocomplete/index.ts search-address/index.ts upload-task-photo/index.ts",
+    "test": "deno test _tests",
+    "lint": "deno lint"
+  }
+}

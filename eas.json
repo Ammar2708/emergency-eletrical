@@ -1,0 +1,16 @@
+{
+  "cli": { "appVersionSource": "remote" },
+  "build": {
+    "preview": {
+      "environment": "preview",
+      "distribution": "internal",
+      "developmentClient": false,
+      "android": { "buildType": "apk", "autoIncrement": "versionCode" }
+    },
+    "production": {
+      "environment": "production",
+      "distribution": "store",
+      "android": { "buildType": "app-bundle", "autoIncrement": "versionCode" }
+    }
+  }
+}

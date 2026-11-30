@@ -1,0 +1,65 @@
+do $$
+declare owner_id uuid:=gen_random_uuid(); employee uuid:=gen_random_uuid(); other_employee uuid:=gen_random_uuid();
+  owner_session uuid:=gen_random_uuid(); employee_session uuid:=gen_random_uuid(); other_session uuid:=gen_random_uuid();
+  task_id uuid; other_task uuid; ticket jsonb; after_ticket jsonb; result public.task_photos; same_photo public.task_photos;
+  stamp timestamptz; denied boolean;
+begin
+  begin
+    perform set_config('request.jwt.claim.sub','',true); perform set_config('request.jwt.claims','{}',true);
+    insert into auth.users(id) values(owner_id),(employee),(other_employee);
+    insert into public.profiles(id,role,full_name,location_consent_at) values
+      (owner_id,'owner','Photo Owner',null),(employee,'employee','Camera Employee',now()),(other_employee,'employee','Other Employee',now());
+    update public.profiles set must_change_password=false where id in(employee,other_employee);
+    insert into auth.sessions(id,user_id) values(owner_session,owner_id),(employee_session,employee),(other_session,other_employee);
+    if has_function_privilege('anon','public.issue_task_photo_capture(uuid,text)','EXECUTE') then raise exception 'Anonymous capture must be denied'; end if;
+    if to_regprocedure('public.register_task_photo(uuid,text,text)') is not null then raise exception 'Legacy picker RPC must be removed'; end if;
+    if has_column_privilege('authenticated','public.task_photos','captured_at','INSERT') then raise exception 'Clients must not supply capture time'; end if;
+    perform set_config('request.jwt.claims',jsonb_build_object('sub',owner_id,'role','authenticated','session_id',owner_session)::text,true);
+    set local role authenticated;
+    insert into public.tasks(title,assigned_to) values('Live camera task',employee) returning id into task_id;
+    insert into public.tasks(title,assigned_to) values('Other live camera task',other_employee) returning id into other_task;
+    denied:=false;
+    begin perform public.issue_task_photo_capture(task_id,'before'); exception when insufficient_privilege then denied:=true; end;
+    if not denied then raise exception 'Owner must not issue employee capture tickets'; end if;
+    perform set_config('request.jwt.claims',jsonb_build_object('sub',employee,'role','authenticated','session_id',employee_session)::text,true);
+    denied:=false;
+    begin perform public.issue_task_photo_capture(task_id,'before'); exception when insufficient_privilege then denied:=true; end;
+    if not denied then raise exception 'Capture must require an in-progress task'; end if;
+    update public.tasks set status='in_progress' where id=task_id;
+    denied:=false;
+    begin perform public.issue_task_photo_capture(other_task,'before'); exception when insufficient_privilege then denied:=true; end;
+    if not denied then raise exception 'Capture must require the assigned employee'; end if;
+    stamp:=clock_timestamp(); ticket:=public.issue_task_photo_capture(task_id,'before');
+    if (ticket->>'captured_at')::timestamptz not between stamp and clock_timestamp() then raise exception 'Capture time must be server-issued'; end if;
+    if ticket->>'employee_name'<>'Camera Employee' then raise exception 'Stamp name must come from the employee profile'; end if;
+    if ticket->>'storage_path' not like employee::text||'/'||task_id::text||'/before-%' then raise exception 'Server capture must use the employee/task folder'; end if;
+    denied:=false;
+    begin perform public.register_task_photo(task_id,'before',ticket->>'storage_path',(ticket->>'capture_id')::uuid,25.2,55.3); exception when check_violation then denied:=true; end;
+    if not denied then raise exception 'Camera metadata still requires a real stored image'; end if;
+    insert into storage.objects(bucket_id,name,metadata) values('task-photos',ticket->>'storage_path','{"mimetype":"image/jpeg","size":1200}');
+    denied:=false;
+    begin perform public.register_task_photo(task_id,'before',ticket->>'storage_path',(ticket->>'capture_id')::uuid,91,55.3); exception when check_violation then denied:=true; end;
+    if not denied then raise exception 'Capture coordinates must be valid'; end if;
+    result:=public.register_task_photo(task_id,'before',ticket->>'storage_path',(ticket->>'capture_id')::uuid,25.2,55.3);
+    if result.captured_at<>(ticket->>'captured_at')::timestamptz or result.source<>'camera' or result.location_missing then raise exception 'Photo metadata must match its server capture and GPS'; end if;
+    same_photo:=public.register_task_photo(task_id,'before',ticket->>'storage_path',(ticket->>'capture_id')::uuid,null,null);
+    if same_photo.id<>result.id or same_photo.capture_lat<>25.2 then raise exception 'Retries must be idempotent and preserve original metadata'; end if;
+    denied:=false;
+    begin insert into public.task_photos(task_id,type,storage_path) values(task_id,'before',employee::text||'/'||task_id::text||'/untracked.jpg'); exception when invalid_parameter_value then denied:=true; end;
+    if not denied then raise exception 'Untracked photos must not be attachable'; end if;
+    denied:=false;
+    begin insert into storage.objects(bucket_id,name) values('task-photos',other_employee::text||'/'||task_id::text||'/stolen.jpg'); exception when insufficient_privilege then denied:=true; end;
+    if not denied then raise exception 'Storage folder isolation must remain unchanged'; end if;
+    after_ticket:=public.issue_task_photo_capture(task_id,'after');
+    insert into storage.objects(bucket_id,name,metadata) values('task-photos',after_ticket->>'storage_path','{"mimetype":"image/jpeg","size":1200}');
+    result:=public.register_task_photo(task_id,'after',after_ticket->>'storage_path',(after_ticket->>'capture_id')::uuid,null,null);
+    if not result.location_missing or result.capture_lat is not null or result.capture_lng is not null or result.source<>'camera' then raise exception 'No GPS must be allowed and flagged'; end if;
+    update public.tasks set status='completed' where id=task_id;
+    if not found then raise exception 'Camera photos must still satisfy task completion rules'; end if;
+    reset role;
+    if exists(select 1 from reporting_private.photo_capture_tickets where id in((ticket->>'capture_id')::uuid,(after_ticket->>'capture_id')::uuid)) then raise exception 'Saved capture tickets must be consumed'; end if;
+    raise exception using errcode='ZX010',message='photo_capture_rollback_sentinel';
+  exception when sqlstate 'ZX010' then
+    if sqlerrm<>'photo_capture_rollback_sentinel' then raise; end if;
+  end;
+end $$;

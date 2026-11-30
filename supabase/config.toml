@@ -1,0 +1,29 @@
+project_id = "emergency-electrical-service"
+
+[auth]
+enable_signup = false
+minimum_password_length = 8
+
+[functions.create-employee]
+verify_jwt = true
+
+[functions.remove-employee]
+verify_jwt = true
+
+[functions.reset-employee-password]
+verify_jwt = true
+
+[functions.signout-device]
+verify_jwt = true
+
+[functions.get-travel-time]
+verify_jwt = true
+
+[functions.address-autocomplete]
+verify_jwt = true
+
+[functions.search-address]
+verify_jwt = true
+
+[functions.upload-task-photo]
+verify_jwt = true

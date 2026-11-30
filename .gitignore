@@ -2,10 +2,16 @@
 
 # dependencies
 node_modules/
+.npm-cache/
+.deno-cache/
+supabase/.temp/
 
 # Expo
 .expo/
 dist/
+dist-android/
+test-results/
+playwright-report/
 web-build/
 expo-env.d.ts
 
@@ -16,6 +22,15 @@ expo-env.d.ts
 *.p8
 *.p12
 *.key
+*.pfx
+*.keystore
+id_rsa
+id_ed25519
+*service-account*.json
+*service_account*.json
+*credentials*.json
+secrets*.json
+.vercel/
 *.mobileprovision
 
 # Metro
@@ -31,7 +46,9 @@ yarn-error.*
 *.pem
 
 # local env files
-.env*.local
+.env
+.env.*
+!.env.example
 
 # typescript
 *.tsbuildinfo
