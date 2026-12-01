@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Platform } from 'react-native';
 import { useAuth } from '@/lib/auth';
 import { acceptConsent, attendanceError, clockIn, clockOut, getAttendance, hasLocationConsent } from '@/lib/attendance';
 import { LOCATION_INTERVAL_MS } from '@/config/locationTrail';
@@ -17,6 +18,7 @@ export function useAttendanceController() {
   const [busy, setBusy] = useState<'consent' | 'in' | 'out' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [locationError, setLocationError] = useState<string | null>(null);
+  const [clockLocationFailure, setClockLocationFailure] = useState<{ kind: 'in' | 'out'; shiftId?: string; message: string } | null>(null);
   const [poorAccuracy, setPoorAccuracy] = useState(false);
   const [permissionPrompt, setPermissionPrompt] = useState(false);
   const [needsBackground, setNeedsBackground] = useState(false);
@@ -117,7 +119,7 @@ export function useAttendanceController() {
     if (action.current || !alive.current || !active.current) return;
     action.current = true;
     sequence.current++;
-    setBusy(kind); setError(null); setMessage(null);
+    setBusy(kind); setError(null); setMessage(null); setClockLocationFailure(null);
     const shift = state.current?.data.open_shift;
     try {
       if (requestBackground) {
@@ -138,11 +140,20 @@ export function useAttendanceController() {
         const data = await getAttendance();
         if (alive.current) apply(data);
       } else {
-        if (kind === 'in' && !await backgroundTrackingAllowed()) { setPermissionPrompt(true); return; }
         if (kind === 'out' && !shift) return;
-        if (kind === 'out') await flushShiftTracking().catch(() => {});
+        // Web has no native tracking work to wait for before asking for GPS.
+        if (Platform.OS !== 'web') {
+          if (kind === 'in' && !await backgroundTrackingAllowed()) { setPermissionPrompt(true); return; }
+          if (kind === 'out') await flushShiftTracking().catch(() => {});
+        }
         if (!alive.current || !active.current) return;
-        const coords = await currentLocation(true, true);
+        let coords: LocationSample;
+        try {
+          coords = await currentLocation(true, true);
+        } catch (error) {
+          if (alive.current) setClockLocationFailure({ kind, shiftId: shift?.id, message: attendanceError(error) });
+          return;
+        }
         if (!alive.current || !active.current) throw new Error('Return to the app and try again. Attendance was not changed.');
         setPoorAccuracy(!accurateLocation(coords));
         const data = kind === 'in' ? await clockIn(coords) : await clockOut(shift!.id, coords);
@@ -169,7 +180,17 @@ export function useAttendanceController() {
   }, [foreground, now, dayEnd, refresh]);
   const elapsed = snapshot?.data.open_shift ? Math.max(0, (now - Date.parse(snapshot.data.open_shift.clock_in_at)) / 1000) : 0;
   const total = snapshot ? Number(snapshot.data.total_today_seconds) + (openId ? Math.max(0, (Math.min(now, dayEnd) - Date.parse(snapshot.data.server_time)) / 1000) : 0) : 0;
+  const canRetryLocation = clockLocationFailure && clockLocationFailure.shiftId === openId &&
+    (clockLocationFailure.kind === 'out' || consent);
+  const retryLocation = canRetryLocation ? () => {
+    const data = state.current?.data;
+    if (data?.open_shift?.id === clockLocationFailure.shiftId &&
+        (clockLocationFailure.kind === 'out' || hasLocationConsent(data))) {
+      void run(clockLocationFailure.kind);
+    }
+  } : undefined;
   return { data: snapshot?.data, consent, loading, busy, error, locationError, poorAccuracy, message, elapsed, total, refresh, run,
+    clockLocationError: canRetryLocation ? clockLocationFailure.message : null, retryLocation,
     permissionPrompt, needsBackground, showPermissionPrompt: () => setPermissionPrompt(true),
     dismissPermissionPrompt: () => setPermissionPrompt(false) };
 }

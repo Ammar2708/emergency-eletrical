@@ -2,6 +2,7 @@ import * as Crypto from 'expo-crypto';
 import { LOCATION_INTERVAL_MS } from '@/config/locationTrail';
 import { submitLocation } from '@/lib/attendance';
 import { currentLocation } from '@/lib/location';
+import { SafeError } from '@/lib/SafeError';
 import { accurateLocation, locationDecision } from '@/lib/locationTrail';
 import type { LocationSample } from '@/types/attendance';
 import type { Attendance } from '@/types/database';
@@ -74,8 +75,10 @@ export async function startShiftTracking(shift: Attendance, first: LocationSampl
   }
   function poll() {
     const epoch = generation;
-    void currentLocation(false).then((point) => sample(point, epoch), () => {
-      if (available() && epoch === generation) report('Location update paused. Allow location in your browser.');
+    void currentLocation(false).then((point) => sample(point, epoch), (error: unknown) => {
+      if (available() && epoch === generation) {
+        report(`Location update paused. ${error instanceof SafeError ? error.message : 'Check your connection and location settings.'}`);
+      }
     });
     schedule();
   }

@@ -20,18 +20,68 @@ test('consent is required once, stored on the server, with no GPS before accepta
   await expect(page.getByRole('button', { name: 'Accept', exact: true })).toHaveCount(0);
 });
 
-for (const mode of ['denied', 'failed']) {
-  test(`GPS ${mode} does not clock in and explains how to enable location`, async ({ page }) => {
+for (const [mode, message, attempts] of [
+  ['denied', 'Location permission is required', [true]],
+  ['failed', 'Could not get your GPS location', [true, false]],
+  ['timeout', 'GPS timed out', [true, false]],
+] as const) {
+  test(`GPS ${mode} stays clocked out until a valid Retry Location`, async ({ page }) => {
     const fixture = await attendanceFixtures(page);
     await fixture.signIn();
     await page.evaluate((value) => { (window as unknown as { testGeo: { mode: string } }).testGeo.mode = value; }, mode);
     await page.getByRole('button', { name: 'Clock In', exact: true }).click();
-    await expect(page.getByRole('alert')).toContainText(mode === 'denied' ? 'Location permission is required' : 'Could not get your GPS location');
-    await expect(page.getByRole('alert')).toContainText('Safari');
+    await expect(page.getByRole('alert')).toContainText(message);
+    if (mode === 'denied') await expect(page.getByRole('alert')).toContainText('Safari');
     expect(fixture.calls('clock_in')).toHaveLength(0);
-    await expect(page.getByRole('button', { name: 'Clock In', exact: true })).toBeEnabled();
+    expect(await page.evaluate(() => (window as unknown as { testGeo: { requests: PositionOptions[] } }).testGeo.requests))
+      .toEqual(attempts.map((enableHighAccuracy) => ({ enableHighAccuracy, maximumAge: 0, timeout: 10_000 })));
+    await page.evaluate(() => { (window as unknown as { testGeo: { mode: string } }).testGeo.mode = 'success'; });
+    await page.getByRole('button', { name: 'Retry Location', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Clock Out', exact: true })).toBeEnabled();
+    expect(fixture.calls('clock_in')).toHaveLength(1);
+    await expect(page.getByRole('button', { name: 'Retry Location', exact: true })).toHaveCount(0);
   });
 }
+
+test('clock taps request GPS synchronously without querying permission and fall back to a fresh standard fix', async ({ page }) => {
+  const fixture = await attendanceFixtures(page);
+  await page.clock.install();
+  await fixture.signIn();
+  await page.evaluate(() => {
+    const geo = (window as unknown as { testGeo: { mode: string; permissionReads: number } }).testGeo;
+    geo.mode = 'fallback-unavailable';
+    geo.permissionReads = 0;
+    Object.defineProperty(navigator, 'permissions', { configurable: true, get() {
+      geo.permissionReads++;
+      return { query: async () => ({ state: 'denied' }) };
+    } });
+  });
+  const clickBeforeReturning = (kind: 'In' | 'Out') =>
+    page.getByRole('button', { name: `Clock ${kind}`, exact: true }).evaluate((button) => {
+      const geo = (window as unknown as { testGeo: { calls: number } }).testGeo;
+      const before = geo.calls;
+      (button as HTMLElement).click();
+      return geo.calls - before;
+    });
+  expect(await clickBeforeReturning('In')).toBe(1);
+  await expect(page.getByRole('button', { name: 'Clock Out', exact: true })).toBeEnabled();
+  expect(fixture.calls('clock_in')).toHaveLength(1);
+  expect(fixture.calls('clock_in')[0].body).toMatchObject({ p_lat: 25.25, p_lng: 55.35, p_accuracy_m: 5, p_captured_at: expect.any(String) });
+
+  await page.evaluate(() => { (window as unknown as { testGeo: { mode: string } }).testGeo.mode = 'success'; });
+  await page.clock.fastForward(61_000);
+  await expect.poll(() => fixture.calls('location_point').length).toBe(1);
+  await page.evaluate(() => { (window as unknown as { testGeo: { mode: string } }).testGeo.mode = 'fallback-timeout'; });
+  expect(await clickBeforeReturning('Out')).toBe(1);
+  await expect(page.getByRole('button', { name: 'Clock In', exact: true })).toBeEnabled();
+  expect(fixture.calls('clock_out')).toHaveLength(1);
+  expect(fixture.calls('clock_out')[0].body).toMatchObject({ p_attendance_id: SHIFT_ID, p_lat: 25.25, p_lng: 55.35 });
+  expect(await page.evaluate(() => {
+    const geo = (window as unknown as { testGeo: { permissionReads: number; requests: PositionOptions[] } }).testGeo;
+    return { permissionReads: geo.permissionReads, maximumAges: geo.requests.map(r => r.maximumAge),
+      highAccuracy: geo.requests.map(r => r.enableHighAccuracy) };
+  })).toEqual({ permissionReads: 0, maximumAges: [0, 0, 0, 0, 0], highAccuracy: [true, false, true, true, false] });
+});
 
 test('clock-in/out sends a GPS sample, blocks double taps, and uses a running server-time timer', async ({ page }) => {
   // Install before mounting so existing performance.now anchors are preserved.
@@ -255,6 +305,11 @@ test('GPS failure at clock-out leaves the open shift intact; unique conflict ref
   await expect(page.getByRole('alert')).toContainText('Location permission is required');
   expect(fixture.calls('clock_out')).toHaveLength(0);
   await expect(page.getByRole('button', { name: 'Clock Out', exact: true })).toBeEnabled();
+  await page.evaluate(() => { (window as unknown as { testGeo: { mode: string } }).testGeo.mode = 'success'; });
+  await page.getByRole('button', { name: 'Retry Location', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Clock In', exact: true })).toBeEnabled();
+  expect(fixture.calls('clock_out')).toHaveLength(1);
+  expect(fixture.calls('clock_out')[0].body.p_attendance_id).toBe(SHIFT_ID);
 });
 
 test('owner live attendance updates from Realtime with web map links and a distinct not-yet list', async ({ page }) => {

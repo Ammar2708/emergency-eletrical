@@ -20,6 +20,7 @@ test('exported app works with CSP, blocks injected scripts and prints private re
   const response=await page.goto('/sign-in');
   const headers=response!.headers();
   expect(headers['x-frame-options']).toBe('DENY');expect(headers['referrer-policy']).toBe('no-referrer');expect(headers['x-content-type-options']).toBe('nosniff');
+  expect(headers['permissions-policy']).toContain('geolocation=(self)');
   expect(headers['content-security-policy']).toContain("script-src 'self'");
   expect(headers['content-security-policy']).not.toContain('unsafe-eval');
   expect(headers['content-security-policy']).toContain('connect-src \'self\' https://workforce-test.supabase.co wss://workforce-test.supabase.co');

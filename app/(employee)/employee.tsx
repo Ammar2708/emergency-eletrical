@@ -17,6 +17,10 @@ export default function EmployeeHome() {
     {attendance.loading && <ActivityIndicator accessibilityLabel="Loading attendance" color={colors.primary} />}
     {attendance.error && <Feedback message={attendance.error} />}
     {attendance.locationError && <Feedback message={attendance.locationError} />}
+    {attendance.clockLocationError && attendance.retryLocation && <>
+      <Feedback message={attendance.clockLocationError} />
+      <Button secondary label="Retry Location" disabled={clockDisabled} onPress={attendance.retryLocation} />
+    </>}
     {attendance.poorAccuracy && <View style={ownerStyles.card}>
       <Text role="heading" style={ownerStyles.sectionTitle}>Turn on high-accuracy location / GPS</Text>
       <Text style={ownerStyles.subtitle}>Android: Open Settings → Location → Location services → Google Location Accuracy. Allow precise location for the app.</Text>
@@ -24,7 +28,7 @@ export default function EmployeeHome() {
       {Platform.OS === 'web' && <Text style={ownerStyles.subtitle}>Use a phone with GPS if this browser only reports an approximate location.</Text>}
     </View>}
     {open && consent && attendance.needsBackground && <Button secondary label="Enable background location" onPress={attendance.showPermissionPrompt} />}
-    {(attendance.error || attendance.locationError) && Platform.OS !== 'web' && <Button secondary label="Open app settings" onPress={() => { void Linking.openSettings(); }} />}
+    {(attendance.error || attendance.locationError || attendance.clockLocationError) && Platform.OS !== 'web' && <Button secondary label="Open app settings" onPress={() => { void Linking.openSettings(); }} />}
     {attendance.message && <Feedback success message={attendance.message} />}
     {data && !consent && <View style={ownerStyles.card}>
       <Text role="heading" style={ownerStyles.sectionTitle}>Location consent</Text>

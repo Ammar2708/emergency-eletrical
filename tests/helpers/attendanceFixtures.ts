@@ -26,17 +26,18 @@ export async function attendanceFixtures(page: Page, role: 'employee' | 'owner' 
     gate: null as Promise<void> | null,
     joins: [] as { socket: WebSocketRoute; join: string; topic: string; filters: { id: number; table: string }[] }[],
   };
-  await page.context().grantPermissions(['geolocation']);
   await page.addInitScript(() => {
     let watcher: PositionCallback | null = null;
     const position = (latitude = 25.25, longitude = 55.35): GeolocationPosition =>
       ({ coords: { latitude, longitude, accuracy: geo.accuracy }, timestamp: Date.now() } as GeolocationPosition);
-    const geo = { mode: 'success', calls: 0, accuracy: 5, move: (lat: number, lng: number) => watcher?.(position(lat, lng)) };
+    const geo = { mode: 'success', calls: 0, requests: [] as PositionOptions[], accuracy: 5,
+      move: (lat: number, lng: number) => watcher?.(position(lat, lng)) };
     Object.assign(window, { testGeo: geo });
-    Object.defineProperty(navigator.geolocation, 'getCurrentPosition', { configurable: true, value: (ok: PositionCallback, fail: PositionErrorCallback) => {
+    Object.defineProperty(navigator.geolocation, 'getCurrentPosition', { configurable: true, value: (ok: PositionCallback, fail: PositionErrorCallback, options: PositionOptions) => {
       geo.calls++;
-      if (geo.mode === 'success') ok(position());
-      else fail({ code: geo.mode === 'denied' ? 1 : 2 } as GeolocationPositionError);
+      geo.requests.push(options);
+      if (geo.mode === 'success' || (!options.enableHighAccuracy && geo.mode.startsWith('fallback-'))) ok(position());
+      else fail({ code: geo.mode === 'denied' ? 1 : geo.mode.endsWith('timeout') ? 3 : 2 } as GeolocationPositionError);
     } });
     Object.defineProperty(navigator.geolocation, 'watchPosition', { configurable: true, value: (ok: PositionCallback) => { watcher = ok; return 1; } });
     Object.defineProperty(navigator.geolocation, 'clearWatch', { configurable: true, value: () => { watcher = null; } });
